@@ -1,0 +1,62 @@
+name: Aggiorna bacheca
+
+on:
+  schedule:
+    # Ogni 2 ore dalle 6 alle 22 circa (ora italiana). GitHub può ritardare di qualche minuto.
+    - cron: "15 4-21/2 * * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths-ignore: ["docs/dati.json"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: bacheca
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pubblica.outputs.page_url }}
+    env:
+      TZ: Europe/Rome
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Leggi Argo e cifra i dati
+        env:
+          ARGO_CODICE_SCUOLA: ${{ secrets.ARGO_CODICE_SCUOLA }}
+          ARGO_UTENTE: ${{ secrets.ARGO_UTENTE }}
+          ARGO_PASSWORD: ${{ secrets.ARGO_PASSWORD }}
+          CHIAVE_BACHECA: ${{ secrets.CHIAVE_BACHECA }}
+        run: node scarica.mjs
+
+      - name: Salva i dati cifrati nel repository
+        run: |
+          git config user.name "bacheca-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/dati.json
+          git commit -m "Aggiorna bacheca" || echo "Nessuna modifica"
+          git push
+
+      - name: Crea le icone
+        run: node icone.mjs
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - id: pubblica
+        uses: actions/deploy-pages@v4
