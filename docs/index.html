@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bacheca scuola</title>
+<meta name="theme-color" content="#1f3b5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bacheca">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
+<link rel="icon" href="icone/icona-192.png">
+<style>
+  :root {
+    --sfondo: #f4f1ea; --carta: #fffdf8; --testo: #1d2430; --tenue: #667085; --linea: #e4dfd4;
+    --blu: #1f3b5c; --compito: #2f6f9f; --verifica: #b23a2f; --interrogazione: #8a5a00; --promemoria: #4d6b4a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --sfondo: #14181f; --carta: #1c222b; --testo: #e9edf2; --tenue: #9aa4b2; --linea: #2c3440;
+      --blu: #9cc3ea; --compito: #7db6e3; --verifica: #ff8a7d; --interrogazione: #f0c04f; --promemoria: #9cc99a; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--sfondo); color: var(--testo);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--sfondo);
+    padding: calc(env(safe-area-inset-top) + 14px) 18px 8px; border-bottom: 1px solid var(--linea); }
+  h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; color: var(--blu); }
+  .stato { font-size: .82rem; color: var(--tenue); margin-top: 2px; }
+  .stato.vecchio { color: var(--verifica); }
+  .filtri { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+  .filtri::-webkit-scrollbar { display: none; }
+  .filtri button { flex: none; border: 1px solid var(--linea); background: var(--carta); color: var(--testo);
+    border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .88rem; }
+  .filtri button[aria-pressed="true"] { background: var(--blu); border-color: var(--blu); color: var(--sfondo); }
+  main { padding: 6px 14px calc(env(safe-area-inset-bottom) + 30px); max-width: 680px; margin: 0 auto; }
+  section.giorno { margin-top: 18px; }
+  section.giorno h2 { font-size: .95rem; margin: 0 4px 8px; display: flex; align-items: baseline; gap: 8px; }
+  section.giorno h2 .rel { color: var(--blu); }
+  section.giorno h2 .data { color: var(--tenue); font-weight: 500; }
+  .voce { background: var(--carta); border: 1px solid var(--linea); border-left: 5px solid var(--c);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .voce .riga1 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .8rem; }
+  .tipo { color: var(--c); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .materia { font-weight: 600; }
+  .voce p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .voce .chi { color: var(--tenue); font-size: .8rem; margin-top: 4px; }
+  .compito { --c: var(--compito); } .verifica { --c: var(--verifica); }
+  .interrogazione { --c: var(--interrogazione); } .promemoria { --c: var(--promemoria); }
+  .vuoto { text-align: center; color: var(--tenue); padding: 40px 10px; }
+  .riepilogo { display: flex; gap: 8px; margin: 14px 0 0; }
+  .riepilogo div { flex: 1; background: var(--carta); border: 1px solid var(--linea); border-radius: 12px; padding: 8px; text-align: center; }
+  .riepilogo b { display: block; font-size: 1.35rem; color: var(--c); }
+  .riepilogo span { font-size: .75rem; color: var(--tenue); }
+  form.accesso { background: var(--carta); border: 1px solid var(--linea); border-radius: 14px; padding: 18px; margin-top: 24px; }
+  form.accesso h2 { margin: 0 0 6px; font-size: 1.1rem; }
+  form.accesso p { margin: 0 0 12px; color: var(--tenue); font-size: .92rem; }
+  input { width: 100%; font: inherit; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--linea);
+    background: var(--sfondo); color: var(--testo); }
+  .bottone { margin-top: 12px; width: 100%; font: inherit; font-weight: 600; padding: 11px; border-radius: 10px;
+    border: 0; background: var(--blu); color: var(--sfondo); }
+  .errore { color: var(--verifica); font-size: .9rem; margin-top: 8px; }
+  footer { text-align: center; margin-top: 26px; }
+  footer button { font: inherit; font-size: .82rem; color: var(--tenue); background: none; border: 0; text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bacheca scuola</h1>
+  <div class="stato" id="stato">Caricamento…</div>
+  <div class="filtri" id="filtri" hidden></div>
+</header>
+<main id="contenuto"></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
