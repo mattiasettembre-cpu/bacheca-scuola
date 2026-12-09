@@ -139,6 +139,19 @@ async function seguiFinoAlCodice(url, opzioni) {
   const messaggi = [...pagina.matchAll(/class="[^"]*(?:error|alert|danger|invalid)[^"]*"[^>]*>\s*([^<]{3,160})</gi)]
     .map((m) => m[1].trim()).filter(Boolean).slice(0, 3);
   console.error(`Pagina di risposta: "${titolo}"; messaggi: ${messaggi.map((m) => `"${m}"`).join(", ") || "nessuno"}`);
+  // Solo struttura della pagina (nessun testo libero che possa contenere dati personali).
+  const tag = (re) => [...pagina.matchAll(re)].map((m) => m[0].replace(/\s+value\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "").slice(0, 140));
+  console.error("Struttura: " + JSON.stringify({
+    lunghezza: pagina.length,
+    form: tag(/<form\b[^>]*>/gi),
+    input: tag(/<input\b[^>]*>/gi),
+    bottoni: [...pagina.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)].map((m) => m[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 40)),
+    script: [...pagina.matchAll(/<script\b[^>]*src\s*=\s*["']?([^"'\s>]+)/gi)].map((m) => m[1].split("?")[0]),
+    scriptInline: [...pagina.matchAll(/<script\b(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1].length),
+    percorsi: [...new Set([...pagina.matchAll(/["'`](\/(?:auth|oauth2|appfamiglia)\/[^"'`?\s]*)/gi)].map((m) => m[1]))],
+    parole: ["privacy", "condizioni", "termini", "informativa", "password", "scadut", "profil", "selezion", "consens", "autorizz", "accett", "javascript", "challenge", "fetch(", "submit"]
+      .filter((p) => pagina.toLowerCase().includes(p)),
+  }));
   throw new Error(`Login non riuscito (stato HTTP ${res.status}). Controlla codice scuola, nome utente e password.`);
 }
 
