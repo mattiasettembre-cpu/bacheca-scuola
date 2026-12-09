@@ -123,6 +123,18 @@ async function seguiFinoAlCodice(url, opzioni) {
     }
     if (res.status !== 200 || inviati >= 2 || !u.pathname.includes("consent")) break;
     const html = await res.text();
+    // Pagina di conferma di Argo: un link "prosegui" porta all'ultimo passaggio del login.
+    const link = html.match(/<a\b[^>]*data-auth-app-redirect[^>]*>/i);
+    const href = link && attributo(link[0], "href");
+    if (href) {
+      inviati++;
+      const prossimo = new URL(href, url).toString();
+      passi.push(`   segue il link di conferma verso ${prossimo.startsWith(REDIRECT) ? "l'app" : new URL(prossimo).host + new URL(prossimo).pathname}`);
+      if (prossimo.startsWith(REDIRECT)) return new URL(prossimo.replace(REDIRECT, "https://callback.local/")).searchParams;
+      url = prossimo;
+      res = await chiama(url);
+      continue;
+    }
     const modulo = moduloConsenso(html, url);
     if (!modulo) { res = new Response(html, { status: res.status }); break; }
     inviati++;
