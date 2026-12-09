@@ -65,8 +65,12 @@ async function chiama(url, opzioni = {}) {
 }
 /** Segue i redirect finché non arriva all'indirizzo dell'app (che contiene il codice). */
 async function seguiFinoAlCodice(url, opzioni) {
+  // Nei log (pubblici) scriviamo solo indirizzi generici, mai dati personali.
+  const passi = [];
   let res = await chiama(url, opzioni);
   for (let i = 0; i < 10; i++) {
+    const u = new URL(url);
+    passi.push(`${res.status} ${u.host}${u.pathname}`);
     const loc = res.headers.get("location");
     if (!loc) break;
     const prossimo = new URL(loc, url).toString();
@@ -74,6 +78,12 @@ async function seguiFinoAlCodice(url, opzioni) {
     url = prossimo;
     res = await chiama(url);
   }
+  const pagina = await res.text();
+  console.error("Passaggi del login:\n  " + passi.join("\n  "));
+  const titolo = pagina.match(/<title[^>]*>([^<]*)</i)?.[1]?.trim() ?? "";
+  const messaggi = [...pagina.matchAll(/class="[^"]*(?:error|alert|danger|invalid)[^"]*"[^>]*>\s*([^<]{3,160})</gi)]
+    .map((m) => m[1].trim()).filter(Boolean).slice(0, 3);
+  console.error(`Pagina di risposta: "${titolo}"; messaggi: ${messaggi.map((m) => `"${m}"`).join(", ") || "nessuno"}`);
   throw new Error(`Login non riuscito (stato HTTP ${res.status}). Controlla codice scuola, nome utente e password.`);
 }
 
