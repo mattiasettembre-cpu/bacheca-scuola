@@ -1,0 +1,7 @@
+{
+  "name": "bacheca-argo",
+  "private": true,
+  "type": "module",
+  "description": "Bacheca dei compiti, verifiche e interrogazioni dal registro Argo (didUP Famiglia)",
+  "engines": { "node": ">=20" }
+}
