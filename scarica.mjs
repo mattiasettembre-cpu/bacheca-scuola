@@ -7,7 +7,9 @@ import { cifra, estraiEventi } from "./docs/core.js";
 
 const CLIENT_ID = "72fd6dea-d0ab-4bb9-8eaa-3ac24c84886c";
 const REDIRECT = "it.argosoft.didup.famiglia.new://login-callback";
-const VERSIONE_APP = "1.27.0";
+const VERSIONE_APP = "4.1.0"; // didUP Famiglia Web
+// Dal 17/11/2026 l'API dell'app (www.portaleargo.it/appfamiglia) risponde 503: si usa quella di didUP Famiglia Web.
+const API = "https://didattica.portaleargo.it/famiglia/api/";
 const BASE = "https://www.portaleargo.it";
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
@@ -221,6 +223,7 @@ function creaApi(token) {
     const headers = {
       accept: "application/json",
       "argo-client-version": VERSIONE_APP,
+      "os-type": "WEB",
       authorization: `Bearer ${token.access_token}`,
       "x-date-exp-auth": formatta(token.scadenza),
     };
@@ -229,7 +232,7 @@ function creaApi(token) {
       headers["x-auth-token"] = loginData.token;
       headers["x-cod-min"] = loginData.codMin;
     }
-    const res = await fetch(`${BASE}/appfamiglia/api/rest/${percorso}`, {
+    const res = await fetch(`${API}${percorso}`, {
       method: body ? "POST" : "GET",
       headers,
       body: body ? JSON.stringify(body) : undefined,
