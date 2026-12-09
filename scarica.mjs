@@ -64,19 +64,74 @@ async function chiama(url, opzioni = {}) {
   return res;
 }
 /** Segue i redirect finché non arriva all'indirizzo dell'app (che contiene il codice). */
+const decodifica = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const attributo = (s, nome) => {
+  const m = s.match(new RegExp(`\\b${nome}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
+  return m ? decodifica(m[1] ?? m[2] ?? m[3] ?? "") : undefined;
+};
+const SI = /accett|consent|allow|autorizz|confer|continu|prosegu|\bok\b|\bs[iì]\b/i;
+const NO = /rifiut|neg|deny|reject|annull|cancel/i;
+
+/** Trova nella pagina di consenso il modulo "accetta" e prepara l'invio. */
+function moduloConsenso(html, base) {
+  const scelte = [];
+  for (const f of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+    const campi = [];
+    const bottoni = [];
+    for (const m of f[2].matchAll(/<input\b([^>]*)>/gi)) {
+      const nome = attributo(m[1], "name");
+      if (!nome) continue;
+      const tipo = (attributo(m[1], "type") ?? "text").toLowerCase();
+      const valore = attributo(m[1], "value") ?? "";
+      if (tipo === "submit") bottoni.push({ nome, valore, testo: valore });
+      else if (tipo === "checkbox") campi.push([nome, valore || "on"]);
+      else if (tipo === "radio") { if (/\bchecked\b/i.test(m[1])) campi.push([nome, valore]); }
+      else campi.push([nome, valore]);
+    }
+    for (const m of f[2].matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)) {
+      bottoni.push({ nome: attributo(m[1], "name"), valore: attributo(m[1], "value") ?? "", testo: m[2].replace(/<[^>]*>/g, " ").trim() });
+    }
+    const descr = (b) => `${b.testo} ${b.valore} ${b.nome ?? ""}`;
+    const bottone = bottoni.find((b) => SI.test(descr(b)) && !NO.test(descr(b))) ?? (bottoni.length === 1 && !NO.test(descr(bottoni[0])) ? bottoni[0] : null);
+    if (!bottone && bottoni.length) continue;
+    if (bottone?.nome) campi.push([bottone.nome, bottone.valore]);
+    scelte.push({
+      azione: new URL(attributo(f[1], "action") || base, base).toString(),
+      metodo: (attributo(f[1], "method") ?? "GET").toUpperCase(),
+      campi,
+      bottone: bottone ? bottone.testo || bottone.valore : "(nessuno)",
+    });
+  }
+  return scelte[0] ?? null;
+}
+
 async function seguiFinoAlCodice(url, opzioni) {
-  // Nei log (pubblici) scriviamo solo indirizzi generici, mai dati personali.
+  // Nei log (pubblici) scriviamo solo indirizzi e nomi dei campi, mai valori o dati personali.
   const passi = [];
+  let inviati = 0;
   let res = await chiama(url, opzioni);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 15; i++) {
     const u = new URL(url);
     passi.push(`${res.status} ${u.host}${u.pathname}`);
     const loc = res.headers.get("location");
-    if (!loc) break;
-    const prossimo = new URL(loc, url).toString();
-    if (prossimo.startsWith(REDIRECT)) return new URL(prossimo.replace(REDIRECT, "https://callback.local/")).searchParams;
-    url = prossimo;
-    res = await chiama(url);
+    if (loc) {
+      const prossimo = new URL(loc, url).toString();
+      if (prossimo.startsWith(REDIRECT)) return new URL(prossimo.replace(REDIRECT, "https://callback.local/")).searchParams;
+      url = prossimo;
+      res = await chiama(url);
+      continue;
+    }
+    if (res.status !== 200 || inviati >= 2 || !u.pathname.includes("consent")) break;
+    const html = await res.text();
+    const modulo = moduloConsenso(html, url);
+    if (!modulo) { res = new Response(html, { status: res.status }); break; }
+    inviati++;
+    const corpo = new URLSearchParams(modulo.campi).toString();
+    passi.push(`   invio consenso: ${modulo.metodo} ${new URL(modulo.azione).pathname} campi [${modulo.campi.map((c) => c[0]).join(", ")}] pulsante "${modulo.bottone}"`);
+    url = modulo.azione;
+    res = modulo.metodo === "POST"
+      ? await chiama(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: corpo })
+      : await chiama(`${url}${url.includes("?") ? "&" : "?"}${corpo}`);
   }
   const pagina = await res.text();
   console.error("Passaggi del login:\n  " + passi.join("\n  "));
