@@ -208,14 +208,14 @@ function disegnaMateriali() {
     return `<button class="mat" data-id="${esc(m.id)}">
       <span class="mat-materia">${esc(m.materia || "Studio")}</span>
       <span class="mat-titolo">${esc(m.titolo)}</span>
-      ${m.verifica ? `<span class="mat-quando">Verifica: ${esc(rel)}${data ? " · " + esc(data) : ""}</span>` : ""}
+      ${m.verifica ? `<span class="mat-quando">${m.verifica.tipo === "interrogazione" ? "Interrogazione" : "Verifica"}: ${esc(rel)}${data ? " · " + esc(data) : ""}</span>` : ""}
       ${m.fonte ? `<span class="mat-fonte">${esc(m.fonte)}</span>` : ""}
       ${prog.totale ? `<span class="barra"><span style="width:${Math.round((fatti / prog.totale) * 100)}%"></span></span>` : ""}
     </button>`;
   };
-  let html = `<p class="intro">Schede di studio preparate dal libro di testo per le prossime verifiche: brevi, a blocchi, con mappe e quiz.</p>`;
-  if (!materiali.length) html += `<div class="vuoto">Ancora nessun materiale. Quando compare una verifica nuova, il materiale viene preparato e pubblicato qui dopo l'approvazione.</div>`;
-  if (prossimi.length) html += `<h2 class="sez">Per le prossime verifiche</h2><div class="griglia">${prossimi.map(scheda).join("")}</div>`;
+  let html = `<p class="intro">Schede di studio preparate dal libro di testo per le prossime verifiche e interrogazioni: brevi, a blocchi, con mappe e quiz.</p>`;
+  if (!materiali.length) html += `<div class="vuoto">Ancora nessun materiale. Quando compare una verifica o un'interrogazione nuova, il materiale viene preparato e pubblicato qui dopo l'approvazione.</div>`;
+  if (prossimi.length) html += `<h2 class="sez">Per le prossime verifiche e interrogazioni</h2><div class="griglia">${prossimi.map(scheda).join("")}</div>`;
   if (passati.length) html += `<h2 class="sez">Archivio</h2><div class="griglia">${passati.map(scheda).join("")}</div>`;
   html += piede();
   $("contenuto").innerHTML = html;
