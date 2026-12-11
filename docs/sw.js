@@ -1,5 +1,5 @@
 // Prima prova la rete, se non c'è usa la copia salvata: così l'app si apre anche offline.
-const CACHE = "bacheca-v1";
+const CACHE = "bacheca-v2";
 const FILE = ["./", "index.html", "app.js", "core.js", "manifest.webmanifest", "icone/icona-180.png", "icone/icona-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -12,7 +12,7 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.endsWith("dati.json")) return;
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.endsWith(".json")) return;
   e.respondWith(
     fetch(e.request)
       .then((r) => {
