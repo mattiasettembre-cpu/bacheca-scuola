@@ -2,6 +2,7 @@ import { decifra } from "./core.js";
 
 const CHIAVE_LS = "bacheca-frase";
 const CACHE_LS = "bacheca-ultimi-dati";
+const CACHE_MAT_LS = "bacheca-ultimi-materiali";
 const GIORNI = 14;
 const NOMI = { compito: "Compito", verifica: "Verifica", interrogazione: "Interrogazione", promemoria: "Promemoria" };
 const FILTRI = [
@@ -13,17 +14,21 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const isoLocale = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const piuGiorni = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+const chiaveVerifica = (e) => `${e.data}|${e.testo}`;
 
 let dati = null;
+let materiali = [];
 let filtro = sessionStorage.getItem("bacheca-filtro") || "tutto";
+let vista = sessionStorage.getItem("bacheca-vista") || "bacheca";
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-async function scaricaPacchetto() {
-  const res = await fetch(`dati.json?t=${Date.now()}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(res.status === 404 ? "ancora nessun dato pubblicato" : `errore ${res.status}`);
+async function scaricaJson(percorso, cache) {
+  const res = await fetch(`${percorso}?t=${Date.now()}`, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`errore ${res.status}`);
   const testo = await res.text();
-  localStorage.setItem(CACHE_LS, testo);
+  if (cache) localStorage.setItem(cache, testo);
   return JSON.parse(testo);
 }
 
@@ -32,7 +37,8 @@ async function carica() {
   if (!frase) return mostraAccesso();
   let pacchetto, offline = false;
   try {
-    pacchetto = await scaricaPacchetto();
+    pacchetto = await scaricaJson("dati.json", CACHE_LS);
+    if (!pacchetto) return mostraErrore("Non ci sono ancora dati pubblicati.");
   } catch (e) {
     const salvato = localStorage.getItem(CACHE_LS);
     if (!salvato) return mostraErrore(`Non riesco a scaricare i dati (${e.message}).`);
@@ -45,12 +51,32 @@ async function carica() {
     localStorage.removeItem(CHIAVE_LS);
     return mostraAccesso("La frase segreta non apre i dati. Riprova.");
   }
+  materiali = await caricaMateriali(frase, offline);
   disegna(offline);
+}
+
+async function caricaMateriali(frase, offline) {
+  let pacchetto = null;
+  try {
+    pacchetto = offline ? null : await scaricaJson("materiali/indice.json", CACHE_MAT_LS);
+  } catch { /* uso la copia salvata */ }
+  if (!pacchetto) {
+    const salvato = localStorage.getItem(CACHE_MAT_LS);
+    if (!salvato) return [];
+    pacchetto = JSON.parse(salvato);
+  }
+  try {
+    const indice = await decifra(pacchetto, frase);
+    return (indice.materiali ?? []).sort((a, b) => (a.verifica?.data ?? "").localeCompare(b.verifica?.data ?? ""));
+  } catch {
+    return [];
+  }
 }
 
 function mostraAccesso(errore = "") {
   $("stato").textContent = "Da configurare";
   $("filtri").hidden = true;
+  $("schede").hidden = true;
   $("contenuto").innerHTML = `
     <form class="accesso" id="accesso">
       <h2>Inserisci la frase segreta</h2>
@@ -82,9 +108,26 @@ function descriviAggiornamento(offline) {
   if (ore > 14) el.textContent += " · dati non recenti";
 }
 
+function disegnaSchede() {
+  const s = $("schede");
+  s.hidden = false;
+  const nuovi = materiali.filter((m) => (m.verifica?.data ?? "9999") >= isoLocale(piuGiorni(0))).length;
+  s.innerHTML = `
+    <button data-v="bacheca" aria-pressed="${vista === "bacheca"}">Bacheca</button>
+    <button data-v="materiali" aria-pressed="${vista === "materiali"}">Materiali di studio${nuovi ? ` <span class="conta">${nuovi}</span>` : ""}</button>`;
+  s.onclick = (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    vista = b.dataset.v;
+    sessionStorage.setItem("bacheca-vista", vista);
+    disegna();
+    window.scrollTo(0, 0);
+  };
+}
+
 function disegnaFiltri() {
   const f = $("filtri");
-  f.hidden = false;
+  f.hidden = vista !== "bacheca";
   f.innerHTML = FILTRI.map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === filtro}">${t}</button>`).join("");
   f.onclick = (ev) => {
     const b = ev.target.closest("button");
@@ -107,12 +150,19 @@ function etichettaGiorno(iso) {
 
 function disegna(offline = false) {
   descriviAggiornamento(offline);
+  disegnaSchede();
   disegnaFiltri();
+  if (vista === "materiali") disegnaMateriali();
+  else disegnaBacheca();
+}
+
+function disegnaBacheca() {
   const da = isoLocale(piuGiorni(0));
   const a = isoLocale(piuGiorni(GIORNI));
   const prossimi = dati.eventi.filter((e) => e.data >= da && e.data <= a);
   const settimana = prossimi.filter((e) => e.data <= isoLocale(piuGiorni(7)));
   const conta = (t) => settimana.filter((e) => e.tipo === t).length;
+  const perVerifica = new Map(materiali.filter((m) => m.verifica).map((m) => [chiaveVerifica(m.verifica), m]));
 
   let html = `<div class="riepilogo">
       <div class="verifica"><b>${conta("verifica")}</b><span>verifiche</span></div>
@@ -125,33 +175,130 @@ function disegna(offline = false) {
   if (!visibili.length) {
     html += `<div class="vuoto">Niente in programma nei prossimi ${GIORNI} giorni${filtro === "tutto" ? "" : " per questo filtro"}.</div>`;
   }
-  const perGiorno = Map.groupBy ? Map.groupBy(visibili, (e) => e.data) : visibili.reduce((m, e) => m.set(e.data, [...(m.get(e.data) ?? []), e]), new Map());
+  const perGiorno = visibili.reduce((m, e) => m.set(e.data, [...(m.get(e.data) ?? []), e]), new Map());
   const ordine = { verifica: 0, interrogazione: 1, compito: 2, promemoria: 3 };
   for (const [giorno, voci] of perGiorno) {
     const [rel, data] = etichettaGiorno(giorno);
     voci.sort((x, y) => ordine[x.tipo] - ordine[y.tipo]);
     html += `<section class="giorno"><h2><span class="rel">${esc(rel)}</span><span class="data">${esc(data)}</span></h2>`;
     for (const e of voci) {
+      const mat = perVerifica.get(chiaveVerifica(e));
       html += `<article class="voce ${esc(e.tipo)}">
         <div class="riga1"><span class="tipo">${esc(NOMI[e.tipo] ?? e.tipo)}</span>${e.materia ? `<span class="materia">${esc(e.materia)}</span>` : ""}${e.ora ? `<span>${esc(e.ora)}</span>` : ""}</div>
         <p>${esc(e.testo)}</p>
         ${e.docente ? `<div class="chi">${esc(e.docente)}</div>` : ""}
+        ${mat ? `<button class="apri-mat" data-id="${esc(mat.id)}">📚 Materiale di studio pronto</button>` : ""}
       </article>`;
     }
     html += `</section>`;
   }
-  html += `<footer><button id="esci">Dimentica la frase segreta su questo telefono</button></footer>`;
+  html += piede();
   $("contenuto").innerHTML = html;
-  $("esci").onclick = () => {
-    if (!confirm("Vuoi togliere la frase segreta da questo telefono?")) return;
-    localStorage.removeItem(CHIAVE_LS);
-    localStorage.removeItem(CACHE_LS);
-    dati = null;
-    mostraAccesso();
-  };
+  collegaComuni();
 }
 
+function disegnaMateriali() {
+  const oggi = isoLocale(piuGiorni(0));
+  const prossimi = materiali.filter((m) => (m.verifica?.data ?? "9999") >= oggi);
+  const passati = materiali.filter((m) => (m.verifica?.data ?? "9999") < oggi).reverse();
+  const scheda = (m) => {
+    const prog = JSON.parse(localStorage.getItem("bacheca-prog-" + m.id) || "{}");
+    const fatti = Object.values(prog.check ?? {}).filter(Boolean).length;
+    const [rel, data] = m.verifica?.data ? etichettaGiorno(m.verifica.data) : ["", ""];
+    return `<button class="mat" data-id="${esc(m.id)}">
+      <span class="mat-materia">${esc(m.materia || "Studio")}</span>
+      <span class="mat-titolo">${esc(m.titolo)}</span>
+      ${m.verifica ? `<span class="mat-quando">Verifica: ${esc(rel)}${data ? " · " + esc(data) : ""}</span>` : ""}
+      ${m.fonte ? `<span class="mat-fonte">${esc(m.fonte)}</span>` : ""}
+      ${prog.totale ? `<span class="barra"><span style="width:${Math.round((fatti / prog.totale) * 100)}%"></span></span>` : ""}
+    </button>`;
+  };
+  let html = `<p class="intro">Schede di studio preparate dal libro di testo per le prossime verifiche: brevi, a blocchi, con mappe e quiz.</p>`;
+  if (!materiali.length) html += `<div class="vuoto">Ancora nessun materiale. Quando compare una verifica nuova, il materiale viene preparato e pubblicato qui dopo l'approvazione.</div>`;
+  if (prossimi.length) html += `<h2 class="sez">Per le prossime verifiche</h2><div class="griglia">${prossimi.map(scheda).join("")}</div>`;
+  if (passati.length) html += `<h2 class="sez">Archivio</h2><div class="griglia">${passati.map(scheda).join("")}</div>`;
+  html += piede();
+  $("contenuto").innerHTML = html;
+  collegaComuni();
+}
+
+function piede() {
+  return `<footer><button id="esci">Dimentica la frase segreta su questo telefono</button></footer>`;
+}
+
+function collegaComuni() {
+  $("esci").onclick = () => {
+    if (!confirm("Vuoi togliere la frase segreta da questo telefono?")) return;
+    for (const k of [CHIAVE_LS, CACHE_LS, CACHE_MAT_LS]) localStorage.removeItem(k);
+    dati = null;
+    materiali = [];
+    mostraAccesso();
+  };
+  $("contenuto").querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => apriMateriale(b.dataset.id)));
+}
+
+// ---------- lettore dei materiali ----------
+let materialeAperto = null;
+
+async function apriMateriale(id) {
+  const m = materiali.find((x) => x.id === id);
+  if (!m) return;
+  const lettore = $("lettore");
+  $("lettore-titolo").textContent = m.titolo;
+  const frame = $("lettore-frame");
+  frame.srcdoc = `<p style="font-family:sans-serif;padding:20px;color:#667085">Apro il materiale…</p>`;
+  lettore.hidden = false;
+  document.body.classList.add("bloccato");
+  history.pushState({ lettore: true }, "");
+  materialeAperto = id;
+  const cache = "bacheca-mat-" + id;
+  let pacchetto = null;
+  try {
+    pacchetto = await scaricaJson(`materiali/${encodeURIComponent(id)}.json`, cache);
+  } catch { /* offline */ }
+  if (!pacchetto) {
+    const salvato = localStorage.getItem(cache);
+    pacchetto = salvato ? JSON.parse(salvato) : null;
+  }
+  if (!pacchetto) {
+    frame.srcdoc = `<p style="font-family:sans-serif;padding:20px">Materiale non disponibile senza rete.</p>`;
+    return;
+  }
+  try {
+    const contenuto = await decifra(pacchetto, localStorage.getItem(CHIAVE_LS));
+    frame.srcdoc = contenuto.htmlgz ? await decomprimi(contenuto.htmlgz) : contenuto.html;
+  } catch {
+    frame.srcdoc = `<p style="font-family:sans-serif;padding:20px">Non riesco ad aprire questo materiale.</p>`;
+  }
+}
+
+async function decomprimi(b64) {
+  const byte = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const flusso = new Blob([byte]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(flusso).text();
+}
+
+function chiudiLettore() {
+  $("lettore").hidden = true;
+  $("lettore-frame").srcdoc = "";
+  document.body.classList.remove("bloccato");
+  materialeAperto = null;
+  if (dati) disegna();
+}
+
+$("lettore-chiudi").onclick = () => history.back();
+window.addEventListener("popstate", () => { if (!$("lettore").hidden) chiudiLettore(); });
+
+// Il materiale gira in un riquadro isolato: salva i progressi (checklist, quiz) tramite messaggi.
+window.addEventListener("message", (ev) => {
+  if (ev.source !== $("lettore-frame").contentWindow || !materialeAperto) return;
+  const msg = ev.data ?? {};
+  const chiave = "bacheca-prog-" + materialeAperto;
+  if (msg.tipo === "progresso") localStorage.setItem(chiave, JSON.stringify(msg.stato ?? {}));
+  if (msg.tipo === "pronto") $("lettore-frame").contentWindow.postMessage({ tipo: "ripristina", stato: JSON.parse(localStorage.getItem(chiave) || "{}") }, "*");
+});
+
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && dati) carica();
+  if (document.visibilityState === "visible" && dati && $("lettore").hidden) carica();
 });
 carica();
