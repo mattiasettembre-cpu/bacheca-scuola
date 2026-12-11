@@ -273,6 +273,13 @@ async function leggiArgo() {
   // Teniamo solo da tre giorni fa in avanti: il resto dell'anno non serve alla bacheca.
   const limite = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
   const eventi = estraiEventi(dati).filter((e) => e.data >= limite);
+  // I promemoria non hanno la materia: la ricaviamo dal docente.
+  const docenti = dati.listaDocentiClasse ?? [];
+  for (const e of eventi) {
+    if (e.materia || !e.docente) continue;
+    const d = docenti.find((x) => x.desCognome && e.docente.toUpperCase().includes(x.desCognome.toUpperCase()));
+    if (d?.materie?.length) e.materia = d.materie.join(" / ");
+  }
   return { nome: profilo.alunno?.nome ?? "", classe, eventi };
 }
 
