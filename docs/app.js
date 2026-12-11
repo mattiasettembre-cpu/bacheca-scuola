@@ -286,7 +286,10 @@ function chiudiLettore() {
   if (dati) disegna();
 }
 
-$("lettore-chiudi").onclick = () => history.back();
+$("lettore-chiudi").onclick = () => {
+  chiudiLettore();
+  if (history.state?.lettore) history.back();
+};
 window.addEventListener("popstate", () => { if (!$("lettore").hidden) chiudiLettore(); });
 
 // Il materiale gira in un riquadro isolato: salva i progressi (checklist, quiz) tramite messaggi.
