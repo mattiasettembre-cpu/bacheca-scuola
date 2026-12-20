@@ -280,7 +280,18 @@ async function leggiArgo() {
     const d = docenti.find((x) => x.desCognome && e.docente.toUpperCase().includes(x.desCognome.toUpperCase()));
     if (d?.materie?.length) e.materia = d.materie.join(" / ");
   }
-  return { nome: profilo.alunno?.nome ?? "", classe, eventi };
+  // Voti dell'anno (servono alla sezione Progressi). Restano cifrati come tutto il resto.
+  const voti = (dati.voti ?? []).filter((v) => v.operazione !== "D").map((v) => ({
+    data: String(v.datGiorno ?? "").slice(0, 10),
+    materia: String(v.desMateria ?? v.materia ?? "").trim(),
+    voto: String(v.codCodice ?? "").trim(),
+    valore: typeof v.valore === "number" ? v.valore : Number(v.valore) || null,
+    tipo: String(v.codVotoPratico ?? v.codTipo ?? "").trim(),
+    descrizione: String(v.descrizioneVoto ?? "").trim(),
+    commento: String(v.desCommento ?? "").trim(),
+    media: v.numMedia !== 0 && v.faMenoMedia !== "S",
+  })).filter((v) => v.data && (v.voto || v.valore != null)).sort((a, b) => a.data.localeCompare(b.data));
+  return { nome: profilo.alunno?.nome ?? "", classe, eventi, voti };
 }
 
 function datiDemo() {
