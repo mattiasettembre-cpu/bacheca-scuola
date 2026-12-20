@@ -159,8 +159,12 @@ function disegna(offline = false) {
 function disegnaBacheca() {
   const da = isoLocale(piuGiorni(0));
   const a = isoLocale(piuGiorni(GIORNI));
-  const prossimi = dati.eventi.filter((e) => e.data >= da && e.data <= a);
-  const settimana = prossimi.filter((e) => e.data <= isoLocale(piuGiorni(7)));
+  const futuri = dati.eventi.filter((e) => e.data >= da);
+  const vicini = futuri.filter((e) => e.data <= a);
+  // Se nei prossimi giorni non c'è niente (per esempio durante le vacanze), mostriamo comunque i primi impegni più avanti.
+  const lontani = !vicini.length && futuri.length;
+  const prossimi = lontani ? futuri : vicini;
+  const settimana = vicini.filter((e) => e.data <= isoLocale(piuGiorni(7)));
   const conta = (t) => settimana.filter((e) => e.tipo === t).length;
   const perVerifica = new Map(materiali.filter((m) => m.verifica).map((m) => [chiaveVerifica(m.verifica), m]));
 
@@ -172,7 +176,9 @@ function disegnaBacheca() {
     <div class="stato" style="text-align:center;margin-top:6px">nei prossimi 7 giorni</div>`;
 
   const visibili = prossimi.filter((e) => filtro === "tutto" || e.tipo === filtro);
-  if (!visibili.length) {
+  if (lontani && visibili.length) {
+    html += `<div class="vuoto">Niente in programma nei prossimi ${GIORNI} giorni. Ecco i prossimi impegni già segnati sul registro:</div>`;
+  } else if (!visibili.length) {
     html += `<div class="vuoto">Niente in programma nei prossimi ${GIORNI} giorni${filtro === "tutto" ? "" : " per questo filtro"}.</div>`;
   }
   const perGiorno = visibili.reduce((m, e) => m.set(e.data, [...(m.get(e.data) ?? []), e]), new Map());
