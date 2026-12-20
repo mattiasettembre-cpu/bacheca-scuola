@@ -247,6 +247,24 @@ function creaApi(token) {
   return api;
 }
 
+// Riepilogo per capire cosa manda Argo. Il log è pubblico: solo nomi di campi, conteggi e date, mai testi.
+function diagnosi(data, dati) {
+  const date = (arr, k) => arr.map((x) => x?.[k]).filter((v) => typeof v === "string").map((v) => v.slice(0, 10)).sort();
+  const riga = (arr, k) => { const d = date(arr, k); return d.length ? `${k} ${d[0]}…${d[d.length - 1]}` : ""; };
+  console.log("Diagnosi: dati[] =", (data.dati ?? []).length, "| campi in data:", Object.keys(data).join(", "));
+  for (const [k, v] of Object.entries(dati)) {
+    if (!Array.isArray(v)) continue;
+    const campi = v[0] && typeof v[0] === "object" ? Object.keys(v[0]).join(",") : "";
+    const op = v.reduce((m, x) => ((m[x?.operazione ?? "-"] = (m[x?.operazione ?? "-"] ?? 0) + 1), m), {});
+    console.log(`  ${k}: ${v.length} | op ${JSON.stringify(op)} | ${["datGiorno", "data", "dataConsegna", "datEvento"].map((c) => riga(v, c)).filter(Boolean).join(" | ")} | campi: ${campi.slice(0, 300)}`);
+  }
+  const reg = dati.registro ?? [];
+  const compiti = reg.flatMap((r) => (r.compiti ?? []).map((c) => ({ ...c, datGiorno: r.datGiorno, op: r.operazione })));
+  console.log(`  compiti nel registro: ${compiti.length} | ${riga(compiti, "dataConsegna")} | assegnati: ${riga(compiti, "datGiorno")} | campi compito: ${Object.keys(compiti[0] ?? {}).join(",")}`);
+  const recenti = compiti.filter((c) => (c.datGiorno ?? "").slice(0, 10) >= "2026-12-14").map((c) => `${String(c.datGiorno).slice(0, 10)}→${String(c.dataConsegna ?? "-").slice(0, 10)} op=${c.op ?? "-"}`);
+  console.log(`  compiti assegnati dal 14/12: ${recenti.join("  ")}`);
+}
+
 async function leggiArgo() {
   const credenziali = {
     scuola: richiesto("ARGO_CODICE_SCUOLA"),
@@ -266,6 +284,7 @@ async function leggiArgo() {
     opzioni: JSON.stringify(Object.fromEntries((loginData.opzioni ?? []).map((o) => [o.chiave, o.valore]))),
   });
   const dati = dash.data.dati[0];
+  diagnosi(dash.data, dati);
   // Gli elementi segnati come cancellati ("D") non servono.
   for (const k of ["registro", "promemoria"]) dati[k] = (dati[k] ?? []).filter((x) => x.operazione !== "D");
 
