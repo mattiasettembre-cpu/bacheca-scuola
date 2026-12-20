@@ -2,7 +2,7 @@
 // Ogni dato è un "record" con un orario (ts): unendo due copie vince il record più recente,
 // così più dispositivi possono scrivere senza cancellarsi a vicenda.
 
-export const VERSIONE = "3.0.0";
+export const VERSIONE = "3.0.1";
 const LS_STATO = "spazio-progressi";
 const LS_DEV = "spazio-dispositivo";
 
