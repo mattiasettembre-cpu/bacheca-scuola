@@ -265,7 +265,7 @@ function diagnosi(data, dati) {
   console.log(`  compiti assegnati dal 14/12: ${recenti.join("  ")}`);
   const CASA = /per casa|a casa|compit|studiare|ripassare|svolgere|esercizi|leggere|pag\./i;
   const lezioni = reg.filter((r) => (r.datGiorno ?? "").slice(0, 10) >= "2026-12-14").map((r) => `${r.datGiorno.slice(0, 10)} ${r.pkMateria} compiti=${(r.compiti ?? []).length} attivitàConParoleCompito=${CASA.test(String(r.attivita ?? ""))}`);
-  console.log(`  lezioni dal 14/12: ${lezioni.join("  ")}`);
+  console.log(`  lezioni dal 14/12: ${lezioni.length}`);
 }
 
 async function leggiArgo() {
@@ -302,7 +302,11 @@ async function leggiArgo() {
     const d = docenti.find((x) => x.desCognome && e.docente.toUpperCase().includes(x.desCognome.toUpperCase()));
     if (d?.materie?.length) e.materia = d.materie.join(" / ");
   }
-  return { nome: profilo.alunno?.nome ?? "", classe, eventi };
+  // Lezioni recenti (cifrate insieme al resto): servono a controllare i compiti scritti nelle "attività".
+  const daSett = new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10);
+  const lezioniRecenti = (dati.registro ?? []).filter((r) => (r.datGiorno ?? "").slice(0, 10) >= daSett)
+    .map((r) => ({ data: r.datGiorno.slice(0, 10), materia: r.materia, docente: r.docente, attivita: r.attivita, compiti: r.compiti }));
+  return { nome: profilo.alunno?.nome ?? "", classe, eventi, lezioniRecenti };
 }
 
 function datiDemo() {
