@@ -1,6 +1,6 @@
 // Prima prova la rete (sempre la versione più nuova), se non c'è usa la copia salvata: così l'app si apre anche offline.
 // Cambiare VERSIONE a ogni aggiornamento: il telefono scarica i file nuovi e l'app si ricarica da sola.
-const VERSIONE = "3.0.0";
+const VERSIONE = "3.0.1";
 const CACHE = "spazio-" + VERSIONE;
 const FILE = ["./", "index.html", "app.js", "core.js", "progressi.js", "materiale.js", "manifest.webmanifest", "icone/icona-180.png", "icone/icona-192.png"];
 
