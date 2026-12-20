@@ -319,7 +319,7 @@ function votiBox() {
   if (!voti.length) return "";
   const ultimi = voti.slice(-4).reverse();
   let h = `<div class="box"><b class="h">📈 Ultimi voti <small>dal registro</small></b><div class="grades">${ultimi.map((v) => `<div><b>${esc(v.voto || v.valore)}</b><span>${esc(materiaBreve(v.materia))}</span></div>`).join("")}</div>`;
-  const num = voti.filter((v) => typeof v.valore === "number" && v.valore > 0);
+  const num = voti.filter((v) => typeof v.valore === "number" && v.valore > 0 && /^\d/.test(String(v.voto)));
   if (num.length >= 6) {
     const media = (a) => a.reduce((n, v) => n + v.valore, 0) / a.length;
     const ult = media(num.slice(-3)), prima = media(num.slice(-6, -3));
