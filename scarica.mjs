@@ -263,6 +263,9 @@ function diagnosi(data, dati) {
   console.log(`  compiti nel registro: ${compiti.length} | ${riga(compiti, "dataConsegna")} | assegnati: ${riga(compiti, "datGiorno")} | campi compito: ${Object.keys(compiti[0] ?? {}).join(",")}`);
   const recenti = compiti.filter((c) => (c.datGiorno ?? "").slice(0, 10) >= "2026-12-14").map((c) => `${String(c.datGiorno).slice(0, 10)}→${String(c.dataConsegna ?? "-").slice(0, 10)} op=${c.op ?? "-"}`);
   console.log(`  compiti assegnati dal 14/12: ${recenti.join("  ")}`);
+  const CASA = /per casa|a casa|compit|studiare|ripassare|svolgere|esercizi|leggere|pag\./i;
+  const lezioni = reg.filter((r) => (r.datGiorno ?? "").slice(0, 10) >= "2026-12-14").map((r) => `${r.datGiorno.slice(0, 10)} ${r.pkMateria} compiti=${(r.compiti ?? []).length} attivitàConParoleCompito=${CASA.test(String(r.attivita ?? ""))}`);
+  console.log(`  lezioni dal 14/12: ${lezioni.join("  ")}`);
 }
 
 async function leggiArgo() {
