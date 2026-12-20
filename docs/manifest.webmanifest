@@ -1,13 +1,14 @@
 {
-  "name": "Bacheca scuola",
-  "short_name": "Bacheca",
-  "description": "Compiti, verifiche e interrogazioni dei prossimi giorni dal registro Argo",
+  "name": "Spazio di studio di Jordan",
+  "short_name": "Spazio di Jordan",
+  "description": "Piano di studio, agenda dal registro Argo, materiali interattivi e progressi",
   "lang": "it",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f1ea",
-  "theme_color": "#1f3b5c",
+  "theme_color": "#f4f1ea",
   "icons": [
     { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
